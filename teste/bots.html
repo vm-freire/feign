@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><body><script src="/mock.js"></script><script>
+window.bots=[];
+window.makeBots=(code,names)=>{names.forEach((n,i)=>{const p=new Peer();const b={name:n,pid:'bot'+i,state:null};p.on('open',()=>{const c=p.connect('viladisfarces26-'+code);b.c=c;c.on('open',()=>{c.send({t:'hello',pid:b.pid});setTimeout(()=>c.send({t:'join',pid:b.pid,name:n,av:{s:(i*3)%10,c:(i*5)%12}}),50)});c.on('data',d=>{if(d.t==='state')b.state=d.v})});bots.push(b)})};
+window.botAct=()=>bots.forEach(b=>{const v=b.state;if(!v||!v.me.alive)return;let opts=v.players.filter(p=>p.alive&&p.pid!==v.me.pid);if(v.me.role==='imp')opts=opts.filter(p=>!(v.mates||[]).includes(p.pid));if(!opts.length)return;const t=opts[(Math.random()*opts.length)|0].pid;const x=v.me.role==='fei'?(v.pool[(Math.random()*v.pool.length)|0]):null;b.c.send({t:v.phase==='night'?'act':'vote',target:t,x})});
+window.botVoteFor=(pid)=>bots.forEach(b=>{const v=b.state;if(!v||!v.me.alive||v.me.pid===pid)return;b.c.send({t:'vote',target:pid})});
+window.botOk=()=>bots.forEach(b=>b.c&&b.c.send({t:'ok'}));
+window.ping=setInterval(()=>bots.forEach(b=>b.c&&b.c.open&&b.c.send({t:'ping'})),3000);
+</script></body></html>

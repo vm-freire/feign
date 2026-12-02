@@ -38,6 +38,7 @@ Tudo fica num arquivo só: `index.html` (HTML, CSS e JS, sem build).
 - Efeitos: `fxAttack` (sombra com faca se esgueira, bate na porta, luzes apagam, garras + BU, fantasma sobe; com `saved` aparece o escudo e a sombra é jogada longe), `fxGhostRise`, `fxBoomHouse`, `fxSpellDeath`, `fxReveal` (holofote + carta virando do X9), `fxBalloon`, `fxKnock`, `fxSlash`, `boomPop`, `jailBars`, `trapSnap`, `footsteps`.
 - `propSVG()`/`propFx()`: objeto animado de cada função em cima da casa visitada (lupa, cruz, grades, binóculo, armadilha, pegadas, vassoura, carimbo SUSPEITO, bomba, estrelas, vela, megafone, saco, faca).
 - `visitAnim()`: o personagem sai de casa, bate na porta do alvo, usa o poder e volta. Usado por `playReplay()` (celular) e pela vitrine.
+- Tela cheia: `toggleFS()`, botões com a classe `.bFs` (telão, vitrine, tela inicial e sala de espera do celular) e a tecla F fora do celular.
 - `showShowcase()`: vitrine com todas as animações em sequência, aberta com `?vitrine` (link "Ver todas as animações" na tela inicial).
 - As mortes da noite levam `how` (`attack`, `bomb`, `spell`) para o telão escolher a animação.
 - `ROLES`, `RHELP`, `openHelp()`, `openRoles()`: funções e instruções.

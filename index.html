@@ -444,6 +444,7 @@ function openHelp() {
     <li>O computador ligado no projetor abre o jogo e toca em <b>Criar sala no telão</b>. Aparece um código de 4 letras e um QR code.</li>
     <li>Cada aluno abre o link no celular (ou lê o QR code), digita <b>primeiro o código</b>, depois <b>o nome</b>, e monta o personagem. Não precisa de conta nem login.</li>
     <li>Cada jogador ganha uma casinha na vila. No telão, o professor escolhe quantos impostores e neutros vão jogar e quais funções valem (botão <b>Funções</b>). Com pelo menos 4 jogadores, toca em <b>Começar o jogo</b>.</li>
+    <li>No telão, toque em <b>Tela cheia</b> (ou aperte a tecla F) para esconder as barras do navegador.</li>
     <li>O professor também pode jogar, entrando pelo próprio celular. O telão nunca mostra a função de ninguém antes da hora.</li>
   </ol>
   <h3>As fases de cada rodada</h3>
@@ -531,6 +532,21 @@ const SFX = {
   boom() { noise(.9, .55, 0, 110); tone(95, .7, 'sine', .55, 28); }
 };
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+/* tela cheia: botões .bFs (em qualquer tela) e a tecla F no computador */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const canFS = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const fsLabel = () => fsEl() ? 'Sair da tela cheia' : 'Tela cheia';
+const fsBtn = (cls = 'chip') => canFS ? `<button class="${cls} bFs" type="button" aria-pressed="${!!fsEl()}">${fsLabel()}</button>` : '';
+function toggleFS() {
+  try {
+    if (fsEl()) { const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); r && r.catch && r.catch(() => {}); }
+    else { const d = document.documentElement, r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => toast('O navegador não deixou abrir em tela cheia.')); }
+  } catch (e) { toast('Este navegador não tem tela cheia.'); }
+}
+const fsSync = () => $$('.bFs').forEach(b => { b.textContent = fsLabel(); b.setAttribute('aria-pressed', !!fsEl()); });
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, fsSync));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.bFs')) { SFX.click(); toggleFS(); } });
+document.addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && canFS && !document.body.classList.contains('player')) toggleFS(); });
 function confetti(n = 180) {
   const cv = $('#fx2'), x = cv.getContext('2d'); const W = cv.width = innerWidth, H = cv.height = innerHeight;
   const cols = ['#e8505b', '#ffc93c', '#4aa3df', '#7ee05a', '#b58cff', '#ffa62b'];
@@ -865,7 +881,7 @@ function showHome() {
   <button class="btn big" id="bHost">Criar sala no telão</button>
   <button class="btn blue big" id="bJoin">Entrar com código</button>
   <button class="btn wood big" id="bHelp">Instruções</button>
-  <button class="link" id="bShow">Ver todas as animações</button>
+  <button class="link" id="bShow">Ver todas as animações</button>${canFS ? ' ' + fsBtn('link') : ''}
   <p class="muted small" style="margin-top:4px">O computador do professor cria a sala e fica no projetor. Cada aluno entra pelo celular com o código, sem login.</p></div>`;
   $('#bShow').onclick = () => { SFX.pop(); location.search = '?vitrine'; };
   $('#bHost').onclick = () => { SFX.pop(); startHost(null); };
@@ -1304,7 +1320,7 @@ function buildHud() {
       extra = `<div class="board endc"><h2 class="wint">${esc(winText(S.winner, P()))}</h2><p class="center">Vencedores destacados em amarelo.</p><div class="rolesgrid">${rg}</div></div>`;
       acts = btn('Jogar de novo'); break; }
   }
-  $('#ui').innerHTML = `<div class="hud">${clock}<div class="board pcard">${pc}</div><div class="tr"><span class="chip">Sala <b>${S.code}</b></span><button class="chip" id="bHelp">Instruções</button><button class="chip" id="bMute" aria-pressed="${muted}">${muted ? 'Som: desligado' : 'Som: ligado'}</button></div>${extra}<div class="acts">${acts}</div></div>`;
+  $('#ui').innerHTML = `<div class="hud">${clock}<div class="board pcard">${pc}</div><div class="tr"><span class="chip">Sala <b>${S.code}</b></span><button class="chip" id="bHelp">Instruções</button><button class="chip" id="bMute" aria-pressed="${muted}">${muted ? 'Som: desligado' : 'Som: ligado'}</button>${fsBtn()}</div>${extra}<div class="acts">${acts}</div></div>`;
   $('#bMute').onclick = () => { muted = !muted; store.set('vdd_mute', muted ? '1' : '0'); $('#bMute').textContent = muted ? 'Som: desligado' : 'Som: ligado'; $('#bMute').setAttribute('aria-pressed', muted); if (!muted) SFX.pop(); };
   $('#bHelp').onclick = () => { SFX.click(); openHelp(); };
   $('#bNext').onclick = () => { SFX.click(); ({ lobby: startGame, roles: startNight, night: resolveNight, morning: () => S.pending ? endGame() : startTalk(), talk: startVote, vote: resolveVote, result: () => S.pending ? endGame() : startNight(), end: backToLobby })[S.phase](); };
@@ -1549,7 +1565,7 @@ function renderPlayer() {
   let h = '';
   switch (v.phase) {
     case 'lobby':
-      h = `<div class="ann"><div class="bob">${avatar(me.av)}</div><h2>Você está na vila!</h2><p>Sua casa já apareceu no telão. Espere o professor começar. Já tem ${v.players.length} na sala.</p><button class="btn wood big" id="bHelp">Ver instruções</button></div>`; break;
+      h = `<div class="ann"><div class="bob">${avatar(me.av)}</div><h2>Você está na vila!</h2><p>Sua casa já apareceu no telão. Espere o professor começar. Já tem ${v.players.length} na sala.</p><button class="btn wood big" id="bHelp">Ver instruções</button>${fsBtn('btn blue big')}</div>`; break;
     case 'roles':
       h = `<div class="ph center"><h2>Sua função secreta</h2><p>Esconda a tela e toque na carta.</p></div>
       <div class="card${flipped ? ' flip' : ''}" id="card"><div class="in"><div class="fc bk"><b>?</b>Toque para revelar</div>
@@ -1620,7 +1636,7 @@ function showShowcase() {
   const H = i => MP.houses[i % MP.H], D = i => ({ x: H(i).x, y: H(i).y + 12 });
   const zoomOn = (...ix) => { const pts = ix.map(H), x0 = Math.min(...pts.map(p => p.x)) - 300, x1 = Math.max(...pts.map(p => p.x)) + 300, y0 = Math.min(...pts.map(p => p.y)) - 340, y1 = Math.max(...pts.map(p => p.y)) + 200; cam(x0, y0, x1 - x0, y1 - y0, 900); };
   const roleAt = (keys, step = 1) => keys.forEach((k, j) => { const h = H(j * step); setTimeout(() => { propFx(k, h.x, h.y, 3800); labelPop({ x: h.x, y: h.y - 112 }, TEAM[ROLES[k].t].c, ROLES[k].n, ROLES[k].ab, 3800); }, j * 160); });
-  $('#ui').innerHTML = `<div class="showtop"><button class="chip" id="bAgain">Repetir</button><button class="chip" id="bExit">Sair</button></div><div class="board cap" id="cap"><div class="num" id="cNum">1</div><div><h2 id="cT"></h2><p id="cP"></p></div><span class="small muted" id="cOf"></span><div class="pb"><i id="cBar"></i></div></div>`;
+  $('#ui').innerHTML = `<div class="showtop">${fsBtn()}<button class="chip" id="bAgain">Repetir</button><button class="chip" id="bExit">Sair</button></div><div class="board cap" id="cap"><div class="num" id="cNum">1</div><div><h2 id="cT"></h2><p id="cP"></p></div><span class="small muted" id="cOf"></span><div class="pb"><i id="cBar"></i></div></div>`;
   $('#bAgain').onclick = () => location.reload();
   $('#bExit').onclick = () => { location.href = location.pathname; };
   const SC = [

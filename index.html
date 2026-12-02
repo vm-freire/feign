@@ -220,8 +220,14 @@ input[type=text]{width:100%;margin-top:4px;padding:10px 14px;border:3px solid va
 .rg{display:flex;align-items:center;gap:6px;background:#fff;border:3px solid var(--paper2);border-radius:12px;padding:4px 8px;font-weight:700;font-size:14px;min-height:44px;text-align:left}
 .rg.sel{border-color:var(--red);background:#ffe9e4}
 body.player.ingame{background:#74c24a}
-body.player.ingame #map{height:min(62.5vw,46vh);bottom:auto;border-bottom:4px solid var(--ol);background:#74c24a}
-body.player.ingame #ui{padding-top:calc(min(62.5vw,46vh) + 10px)}
+body.player.ingame #map{height:min(80vw,56vh);bottom:auto;border-bottom:4px solid var(--ol);background:#74c24a}
+body.player.ingame #ui{padding-top:calc(min(80vw,56vh) + 10px)}
+/* tablet ou celular deitado: mapa à esquerda na altura toda, painel rolando à direita */
+@media (min-width:700px) and (min-aspect-ratio:5/4){
+  body.player.ingame #map{height:100%;bottom:0;width:calc(100% - min(440px,42vw));border-bottom:0;border-right:4px solid var(--ol)}
+  body.player.ingame #ui{padding:12px 12px 30px;margin-left:auto;width:min(440px,42vw);box-sizing:border-box}
+  body.player.ingame .panel{width:100%}
+}
 body.player.ingame .panel{margin-top:0}
 .tally{display:grid;gap:4px;margin-top:8px}
 .tally .tr2{display:grid;grid-template-columns:110px 1fr 28px;align-items:center;gap:8px;font-weight:700;font-size:15px}
@@ -237,6 +243,7 @@ body.player.ingame .panel{margin-top:0}
 /* celular */
 body.player{background:#74c24a}
 .me{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ppH,.ppB{display:contents}
 .me .av{width:46px;height:62px}
 .me .nm2{font-weight:800;font-size:20px;flex:1}
 .peek{background:var(--ol);color:#fff;border-radius:12px;padding:6px 12px;font-weight:800;font-size:14px;min-height:44px;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -320,6 +327,12 @@ body.player{background:#74c24a}
 {
 /* ================= utilidades ================= */
 const PFX = 'viladisfarces26-';
+/* vários STUN + TURN do PeerJS: ajuda em redes de escola/celular que bloqueiam conexão direta */
+const PEER_OPT = { debug: 0, config: { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
+], sdpSemantics: 'unified-plan' } };
 const OL = '#2d2118';
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -372,7 +385,7 @@ function face(f, dl) {
 function blob(a, ghost) {
   a = a || { s: 0, c: 0 };
   const h = Math.abs(a.s | 0) % HATS.length, c = COLORS[Math.abs(a.c | 0) % COLORS.length], d = shade(c, -42), f = Math.abs(a.f | 0) % FACES.length;
-  const dl = '-' + (Math.random() * 4.5).toFixed(1) + 's';
+  const dl = '-' + ((h * 7 + Math.abs(a.c | 0) * 13 + f * 29) % 45 / 10).toFixed(1) + 's';
   const glasses = h === 9 ? `<rect x="29" y="41" width="19" height="12" rx="4" fill="${OL}"/><rect x="52" y="41" width="19" height="12" rx="4" fill="${OL}"/><path d="M47 45 H53" stroke="${OL}" stroke-width="3"/><path d="M32 44 L37 44" stroke="#fff" stroke-width="2" opacity=".6"/>${f ? face(f, dl).replace(/<g class="blink"[\s\S]*?<\/g>/, '') : ''}` : '';
   const eyes = h === 9 ? '' : face(f, dl);
   if (ghost) return `<path d="M50 22 C76 22 82 44 82 68 V108 Q75 100 68 108 Q61 116 54 108 Q47 100 40 108 Q33 116 26 108 Q22 104 18 108 V68 C18 44 24 22 50 22Z" fill="#f2f6ff" stroke="${c}" stroke-width="5"/><ellipse cx="42" cy="50" rx="5" ry="7" fill="${OL}"/><ellipse cx="58" cy="50" rx="5" ry="7" fill="${OL}"/><ellipse cx="50" cy="70" rx="5" ry="7" fill="${OL}" opacity=".7"/>${hat(h)}`;
@@ -554,7 +567,18 @@ function confetti(n = 180) {
   const t0 = performance.now();
   (function f(t) { x.clearRect(0, 0, W, H); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .05; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); x.restore(); }); if (t - t0 < 5000) requestAnimationFrame(f); else x.clearRect(0, 0, W, H); })(t0);
 }
-function sign(title, sub, ms = 3800) { const s = $('#sign'); s.querySelector('h2').textContent = title; s.querySelector('p').textContent = sub || ''; s.classList.add('on'); clearTimeout(sign.h); sign.h = setTimeout(() => s.classList.remove('on'), ms); }
+/* velocidade das animações: AN multiplica a duração de tudo que anima no mapa (1 = normal, 1.5 = lenta, 2 = bem lenta).
+   Os temporizadores das cenas usam later(); as animações CSS do mapa ficam mais lentas com playbackRate. */
+let AN = 1.5;
+const later = (f, ms = 0) => setTimeout(f, ms * AN);
+function anScan() { anScan.q = 0; const m = document.getElementById('map'); if (!m || !m.getAnimations) return; const r = 1 / AN; m.getAnimations({ subtree: true }).forEach(a => { if (a.playbackRate !== r) a.playbackRate = r; }); }
+function setAN(v) { v = +v; if (!(v >= .5 && v <= 3)) v = 1.5; if (v !== AN) { AN = v; anScan(); } }
+function anWatch() {
+  const m = document.getElementById('map'); if (!m || !window.MutationObserver) return;
+  new MutationObserver(() => { if (!anScan.q) anScan.q = requestAnimationFrame(anScan); }).observe(m, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'transform'] });
+  setInterval(anScan, 1000);
+}
+function sign(title, sub, ms = 3800) { const s = $('#sign'); s.querySelector('h2').textContent = title; s.querySelector('p').textContent = sub || ''; s.classList.add('on'); clearTimeout(sign.h); sign.h = setTimeout(() => s.classList.remove('on'), ms * AN); }
 
 /* ================= mapa da vila (vista de cima) ================= */
 const CX = 800, CY = 500;
@@ -716,15 +740,15 @@ function mapSync(players, st) {
     if (st.host) {
       (st.ann.deaths || []).forEach((d, k) => {
         const idx = players.findIndex(p => p.pid === d.pid); if (idx < 0) return; const hp = MP.houses[idx % MP.H];
-        setTimeout(() => d.how === 'bomb' ? fxBoomHouse(hp.x, hp.y, d.av) : d.how === 'spell' ? fxSpellDeath(hp.x, hp.y, d.av) : fxAttack(hp.x, hp.y, { av: d.av, fromRight: k % 2 === 1 }), 900 + k * 900);
+        later(() => d.how === 'bomb' ? fxBoomHouse(hp.x, hp.y, d.av) : d.how === 'spell' ? fxSpellDeath(hp.x, hp.y, d.av) : fxAttack(hp.x, hp.y, { av: d.av, fromRight: k % 2 === 1 }), 900 + k * 900);
       });
-      if (st.ann.saved && !(st.ann.deaths || []).length) setTimeout(() => { fxShield(CX, CY + 80); SFX.saved(); }, 900);
+      if (st.ann.saved && !(st.ann.deaths || []).length) later(() => { fxShield(CX, CY + 80); SFX.saved(); }, 900);
     }
   }
-  if (newRes) { MP.seenRes = st.result.round; if (st.result.elim) setTimeout(() => fxBalloon(st.result.elim, players.find(p => p.pid === st.result.elim), sc), 500); if (st.result.haunt) { const k = players.findIndex(p => p.pid === st.result.haunt.pid); if (k >= 0) { const hp = MP.houses[k % MP.H]; setTimeout(() => { fxScare(hp.x, hp.y); SFX.scare(); fxGhostRise(hp.x, hp.y - 30, st.result.haunt.av); }, 3600); } } }
+  if (newRes) { MP.seenRes = st.result.round; if (st.result.elim) later(() => fxBalloon(st.result.elim, players.find(p => p.pid === st.result.elim), sc), 500); if (st.result.haunt) { const k = players.findIndex(p => p.pid === st.result.haunt.pid); if (k >= 0) { const hp = MP.houses[k % MP.H]; later(() => { fxScare(hp.x, hp.y); SFX.scare(); fxGhostRise(hp.x, hp.y - 30, st.result.haunt.av); }, 3600); } } }
   const rv = st.reveals || [];
   if (MP.seenRv == null || rv.length < MP.seenRv) MP.seenRv = rv.length;
-  else if (rv.length > MP.seenRv) { rv.slice(MP.seenRv).forEach((r, k) => setTimeout(() => fxReveal(r.pid, r.role), 400 + k * 6800)); MP.seenRv = rv.length; }
+  else if (rv.length > MP.seenRv) { rv.slice(MP.seenRv).forEach((r, k) => later(() => fxReveal(r.pid, r.role), 400 + k * 6800)); MP.seenRv = rv.length; }
   clearInterval(MP.talkTimer);
   if (st.phase === 'talk') MP.talkTimer = setInterval(() => { const al = players.filter(p => p.alive); if (al.length) fxSay(rnd(al).pid, sc); }, 900);
   if (phaseChanged) sortChars();
@@ -746,11 +770,11 @@ function syncGraves(players, delays = {}) {
 const houseEl = i => $(`#houses .house[data-i="${i}"]`);
 function houseDark(i, on) { const h = houseEl(i); if (h) h.classList.toggle('dark', !!on); $$(`#glows [data-h="${i}"], #mholes [data-h="${i}"]`).forEach(c => { c.style.transition = 'opacity .3s'; c.style.opacity = on ? 0 : ''; }); }
 function hIdx(x, y) { let b = 0, bd = 1e9; MP.houses.forEach((h, i) => { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; b = i; } }); return b; }
-function doorOpen(i, ms = 700) { const h = houseEl(i); if (!h) return; h.classList.add('dopen'); clearTimeout(h._dt); h._dt = setTimeout(() => h.classList.remove('dopen'), ms); }
+function doorOpen(i, ms = 700) { const h = houseEl(i); if (!h) return; h.classList.add('dopen'); clearTimeout(h._dt); h._dt = later(() => h.classList.remove('dopen'), ms); }
 function fxDust(x, y, s = 1, col = '#f6ead0') {
   const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'dust'); g.setAttribute('transform', `translate(${x} ${y}) scale(${s})`);
   g.innerHTML = [[-16, 0, 9], [0, 4, 11], [16, 0, 8]].map(([dx, dy, r], k) => `<circle cx="${dx}" cy="${dy}" r="${r}" fill="${col}" opacity=".8" style="animation-delay:${k * .05}s"/>`).join('');
-  $('#fxl').appendChild(g); setTimeout(() => g.remove(), 900);
+  $('#fxl').appendChild(g); later(() => g.remove(), 900);
 }
 function face2(el, from, to) { const dx = to.x - from.x; if (Math.abs(dx) > 4) { el.classList.toggle('left', dx < 0); el.style.setProperty('--lean', (dx < 0 ? -5 : 5) + 'deg'); } }
 function go(pid, pos, loc, delay) {
@@ -763,16 +787,16 @@ function go(pid, pos, loc, delay) {
     if (el.classList.contains('inside')) doorOpen(+el.dataset.hi, 600);
     if (Math.hypot(pos.x - from.x, pos.y - from.y) > 30) fxDust(from.x, from.y, .8);
     el.classList.remove('inside'); el.classList.add('walk'); el.style.transform = `translate(${pos.x}px,${pos.y}px)`; el._pos = { x: pos.x, y: pos.y };
-    clearTimeout(el._t); el._t = setTimeout(() => {
+    clearTimeout(el._t); el._t = later(() => {
       if (el._seq !== seq) return; el.classList.remove('walk');
-      if (loc === 'house') { doorOpen(+el.dataset.hi, 650); setTimeout(() => { if (el._seq === seq) el.classList.add('inside'); }, 260); }
+      if (loc === 'house') { doorOpen(+el.dataset.hi, 650); later(() => { if (el._seq === seq) el.classList.add('inside'); }, 260); }
       else { fxDust(pos.x, pos.y, .55); sortChars(); }
     }, 1750);
   };
-  if (delay) setTimeout(run, delay); else run();
+  if (delay) later(run, delay); else run();
 }
 function sortChars() { const ch = $('#chars'); [...MP.nodes.values()].sort((a, b) => (+a.dataset.py) - (+b.dataset.py)).forEach(e => ch.appendChild(e)); }
-function fxAdd(x, y, inner, ms = 2900, cls = 'fxa') { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('transform', `translate(${x} ${y})`); g.innerHTML = `<g class="${cls}">${inner}</g>`; $('#fxtop').appendChild(g); setTimeout(() => g.remove(), ms); return g; }
+function fxAdd(x, y, inner, ms = 2900, cls = 'fxa') { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('transform', `translate(${x} ${y})`); g.innerHTML = `<g class="${cls}">${inner}</g>`; $('#fxtop').appendChild(g); later(() => g.remove(), ms); return g; }
 const shakeMap = (amp = 8, n = 2) => $('#map').animate([{ transform: 'translate(0,0)' }, { transform: `translate(${-amp}px,${amp / 2}px)` }, { transform: `translate(${amp}px,${-amp / 2}px)` }, { transform: 'translate(0,0)' }], { duration: 380, iterations: n });
 function fxScare(x, y) {
   fxAdd(x, y, `<g fill="#6a4bc4" stroke="${OL}" stroke-width="4"><circle cx="-46" cy="-110" r="30"/><circle cx="0" cy="-136" r="38"/><circle cx="46" cy="-110" r="30"/><circle cx="0" cy="-96" r="30"/></g><path d="M-6 -150 L14 -112 L-2 -110 L16 -64" stroke="#fff" stroke-width="9" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M-6 -150 L14 -112 L-2 -110 L16 -64" stroke="#c9b6ff" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/><text class="bu" y="-176">BU!</text>`);
@@ -780,7 +804,7 @@ function fxScare(x, y) {
 }
 function fxKnock(x, y) {
   fxAdd(x + 30, y - 52, `<g class="knock"><text class="bu" style="font-size:26px;stroke-width:5px" x="0" y="0">toc</text><text class="bu" style="font-size:26px;stroke-width:5px;animation-delay:.25s" x="34" y="-22">toc</text></g>`, 1600, '');
-  const h = houseEl(hIdx(x, y)); if (h) { h.classList.remove('shake'); void h.getBBox(); h.classList.add('shake'); setTimeout(() => h.classList.remove('shake'), 950); }
+  const h = houseEl(hIdx(x, y)); if (h) { h.classList.remove('shake'); void h.getBBox(); h.classList.add('shake'); later(() => h.classList.remove('shake'), 950); }
   SFX.knock();
 }
 function fxSlash(x, y) {
@@ -788,7 +812,7 @@ function fxSlash(x, y) {
   fxAdd(x, y, `<g class="slash">${cl.map(([a, b, c, d, t]) => `<path d="M${a} ${b} L${c} ${d}" stroke="${OL}" stroke-width="15" stroke-linecap="round" style="animation-delay:${t}s"/><path d="M${a} ${b} L${c} ${d}" stroke="#ff3b4e" stroke-width="8" stroke-linecap="round" style="animation-delay:${t}s"/>`).join('')}</g>`, 1500, '');
   SFX.slash();
 }
-function fxRedFlash() { if (Date.now() - (fxRedFlash.t || 0) < 1500) return; fxRedFlash.t = Date.now(); const r = document.createElementNS(SVGNS, 'rect'); r.setAttribute('x', -200); r.setAttribute('y', -200); r.setAttribute('width', 2000); r.setAttribute('height', 1400); r.setAttribute('fill', '#c21f3a'); r.setAttribute('class', 'flash'); $('#fxtop').appendChild(r); setTimeout(() => r.remove(), 600); }
+function fxRedFlash() { if (Date.now() - (fxRedFlash.t || 0) < 1500) return; fxRedFlash.t = Date.now(); const r = document.createElementNS(SVGNS, 'rect'); r.setAttribute('x', -200); r.setAttribute('y', -200); r.setAttribute('width', 2000); r.setAttribute('height', 1400); r.setAttribute('fill', '#c21f3a'); r.setAttribute('class', 'flash'); $('#fxtop').appendChild(r); later(() => r.remove(), 600); }
 function fxGhostRise(x, y, av) {
   fxAdd(x, y, `<g class="rise"><g><g transform="translate(-33 -78) scale(.66)">${blob(av, true)}</g></g></g>`, 3600, '');
   SFX.ghost();
@@ -796,37 +820,37 @@ function fxGhostRise(x, y, av) {
 function fxSmoke(x, y) {
   const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'dust'); g.setAttribute('transform', `translate(${x} ${y})`);
   g.innerHTML = Array.from({ length: 9 }, (_, k) => { const a = k * .7, r = 40 + (k % 3) * 22; return `<circle cx="${(Math.cos(a) * r).toFixed(0)}" cy="${(-60 + Math.sin(a) * r * .6).toFixed(0)}" r="${22 + (k % 3) * 8}" fill="${k % 2 ? '#8a8f94' : '#b4b9bd'}" stroke="${OL}" stroke-width="3" style="animation-duration:1.4s;animation-delay:${k * .04}s"/>`; }).join('');
-  $('#fxtop').appendChild(g); setTimeout(() => g.remove(), 1700);
+  $('#fxtop').appendChild(g); later(() => g.remove(), 1700);
 }
 function fxAttack(x, y, opt = {}) {
   const hi = hIdx(x, y), H = houseEl(hi), lr = opt.fromRight ? 1 : -1;
   const g = walker(null, { x: x + lr * 320, y: y + 120 }, .6, 2); g.classList.add('sneak');
-  setTimeout(() => walkTo(g, { x: x + lr * 44, y: y + 16 }, 2000), 60);
-  setTimeout(() => { g.classList.remove('sneak'); fxKnock(x, y); }, 2150);
-  setTimeout(() => doorOpen(hi, 1400), 3000);
+  later(() => walkTo(g, { x: x + lr * 44, y: y + 16 }, 2000), 60);
+  later(() => { g.classList.remove('sneak'); fxKnock(x, y); }, 2150);
+  later(() => doorOpen(hi, 1400), 3000);
   if (opt.saved) {
-    setTimeout(() => { fxShield(x, y); SFX.saved(); }, 3100);
-    setTimeout(() => { g.classList.remove('walk'); g.classList.add('knockback'); g.style.transform = `translate(${x + lr * 280}px,${y + 70}px) rotate(${lr * 50}deg)`; SFX.pop(); }, 3350);
-    setTimeout(() => labelPop({ x, y: y - 50 }, '#4fb83a', 'Salvo pelo Médico!', ''), 3500);
-    setTimeout(() => { g.style.opacity = 0; }, 4400); setTimeout(() => g.remove(), 5100);
+    later(() => { fxShield(x, y); SFX.saved(); }, 3100);
+    later(() => { g.classList.remove('walk'); g.classList.add('knockback'); g.style.transform = `translate(${x + lr * 280}px,${y + 70}px) rotate(${lr * 50}deg)`; SFX.pop(); }, 3350);
+    later(() => labelPop({ x, y: y - 50 }, '#4fb83a', 'Salvo pelo Médico!', ''), 3500);
+    later(() => { g.style.opacity = 0; }, 4400); later(() => g.remove(), 5100);
     return 5600;
   }
-  setTimeout(() => { g.style.opacity = 0; }, 3150);
-  setTimeout(() => { houseDark(hi, true); SFX.door(); }, 3350);
-  setTimeout(() => { fxSlash(x, y); H && H.classList.add('shake'); }, 3850);
-  setTimeout(() => { fxScare(x, y); SFX.scare(); fxRedFlash(); buzz([200, 100, 400]); }, 4250);
-  setTimeout(() => { g.style.opacity = 1; g.classList.add('run'); walkTo(g, { x: x - lr * 420, y: y + 170 }, 1000); }, 4700);
-  setTimeout(() => fxGhostRise(x, y - 40, opt.av), 4950);
-  setTimeout(() => { g.style.opacity = 0; }, 5400); setTimeout(() => g.remove(), 6200);
-  setTimeout(() => { houseDark(hi, false); H && H.classList.remove('shake'); }, 7800);
+  later(() => { g.style.opacity = 0; }, 3150);
+  later(() => { houseDark(hi, true); SFX.door(); }, 3350);
+  later(() => { fxSlash(x, y); H && H.classList.add('shake'); }, 3850);
+  later(() => { fxScare(x, y); SFX.scare(); fxRedFlash(); buzz([200, 100, 400]); }, 4250);
+  later(() => { g.style.opacity = 1; g.classList.add('run'); walkTo(g, { x: x - lr * 420, y: y + 170 }, 1000); }, 4700);
+  later(() => fxGhostRise(x, y - 40, opt.av), 4950);
+  later(() => { g.style.opacity = 0; }, 5400); later(() => g.remove(), 6200);
+  later(() => { houseDark(hi, false); H && H.classList.remove('shake'); }, 7800);
   return 8200;
 }
 function fxBoomHouse(x, y, av) {
   propFx('bomb', x, y);
-  setTimeout(() => { boomPop({ x, y }); const i = hIdx(x, y); houseDark(i, true); setTimeout(() => houseDark(i, false), 4000); }, 1500);
-  setTimeout(() => fxGhostRise(x, y - 40, av), 2300);
+  later(() => { boomPop({ x, y }); const i = hIdx(x, y); houseDark(i, true); later(() => houseDark(i, false), 4000); }, 1500);
+  later(() => fxGhostRise(x, y - 40, av), 2300);
 }
-function fxSpellDeath(x, y, av) { propFx('fei', x, y); setTimeout(() => { fxScare(x, y); SFX.scare(); }, 1200); setTimeout(() => fxGhostRise(x, y - 40, av), 1900); }
+function fxSpellDeath(x, y, av) { propFx('fei', x, y); later(() => { fxScare(x, y); SFX.scare(); }, 1200); later(() => fxGhostRise(x, y - 40, av), 1900); }
 function fxShield(x, y) {
   const star = (sx, sy, r) => `<path d="M${sx} ${sy - r} Q${sx + r * .2} ${sy - r * .2} ${sx + r} ${sy} Q${sx + r * .2} ${sy + r * .2} ${sx} ${sy + r} Q${sx - r * .2} ${sy + r * .2} ${sx - r} ${sy} Q${sx - r * .2} ${sy - r * .2} ${sx} ${sy - r}Z" fill="#fff6c8" stroke="${OL}" stroke-width="2.5"/>`;
   fxAdd(x, y, `<ellipse cx="0" cy="-60" rx="96" ry="88" fill="#ffd95a" fill-opacity=".28" stroke="#ffc93c" stroke-width="8"/><ellipse cx="0" cy="-60" rx="96" ry="88" fill="none" stroke="${OL}" stroke-width="3"/>${star(-70, -130, 16)}${star(76, -110, 12)}${star(60, -10, 10)}<g transform="translate(0 -60)"><path d="M-9 -30 h18 v21 h21 v18 h-21 v21 h-18 v-21 h-21 v-18 h21Z" fill="#4fb83a" stroke="${OL}" stroke-width="4"/></g>`);
@@ -837,9 +861,9 @@ function fxBalloon(pid, p, sc) {
   const bl = ['#e8505b', '#ffc93c', '#4aa3df', '#7ee05a'].map((c, i) => { const bx = (i - 1.5) * 26, by = top - 90 - (i % 2) * 18; return `<g class="inf" style="animation-delay:${.15 + i * .22}s"><path d="M0 ${top + 10} Q${bx * .5} ${(top + by) / 2} ${bx} ${by + 26}" stroke="${OL}" stroke-width="2" fill="none"/><ellipse cx="${bx}" cy="${by}" rx="20" ry="25" fill="${c}" stroke="${OL}" stroke-width="3.5"/><ellipse cx="${bx - 7}" cy="${by - 9}" rx="5" ry="7" fill="#fff" opacity=".55"/></g>`; }).join('');
   el.classList.add('away');
   fxAdd(x, y, `<g>${bl}<g transform="translate(${-50 * sc} ${-114 * sc}) scale(${sc})">${blob(p.av, false)}</g></g>`, 7400, 'fly');
-  [0, 1, 2, 3].forEach(i => setTimeout(() => tone(500 + i * 120, .12, 'sine', .15, 900 + i * 120), 150 + i * 220));
-  setTimeout(() => SFX.balloon(), 1500);
-  setTimeout(() => el.classList.remove('away'), 7500);
+  [0, 1, 2, 3].forEach(i => later(() => tone(500 + i * 120, .12, 'sine', .15, 900 + i * 120), 150 + i * 220));
+  later(() => SFX.balloon(), 1500);
+  later(() => el.classList.remove('away'), 7500);
 }
 function fxSay(pid, sc) {
   const el = MP.nodes.get(pid); if (!el || el.classList.contains('dead')) return;
@@ -847,7 +871,7 @@ function fxSay(pid, sc) {
   const top = -114 * sc - 22, kind = Math.floor(Math.random() * 3);
   const txt = kind === 0 ? `<circle cx="-12" cy="-18" r="4" fill="${OL}"/><circle cx="0" cy="-18" r="4" fill="${OL}"/><circle cx="12" cy="-18" r="4" fill="${OL}"/>` : `<text y="-8" text-anchor="middle" style="font:800 26px 'Baloo 2',sans-serif" fill="${kind === 1 ? '#e8505b' : '#2d2118'}">${kind === 1 ? '!' : '?'}</text>`;
   w.innerHTML = `<g class="say" transform="translate(${26 * sc + 18} ${top})"><path d="M-26 -36 H26 Q34 -36 34 -28 V-8 Q34 0 26 0 H-6 L-16 10 L-14 0 H-26 Q-34 0 -34 -8 V-28 Q-34 -36 -26 -36Z" fill="#fff" stroke="${OL}" stroke-width="3.5"/>${txt}</g>`;
-  setTimeout(() => { w.innerHTML = ''; }, 1600);
+  later(() => { w.innerHTML = ''; }, 1600);
 }
 function fxReveal(pid, role) {
   const el = MP.nodes.get(pid); if (!el) return;
@@ -855,13 +879,13 @@ function fxReveal(pid, role) {
   const R = ROLES[role] || ROLES.ald, c = TEAM[R.t].c, r = 95, cw = Math.max(150, R.n.length * 12 + 40);
   const sp = document.createElementNS(SVGNS, 'g'); sp.setAttribute('class', 'spot');
   sp.innerHTML = `<path fill-rule="evenodd" fill="#0a1d2b" opacity=".74" d="M-300 -300 H1900 V1300 H-300Z M${x - r} ${y - 40} a${r} ${r * 1.15} 0 1 0 ${2 * r} 0 a${r} ${r * 1.15} 0 1 0 ${-2 * r} 0Z"/><path d="M${x - 50} -60 L${x + 50} -60 L${x + r} ${y - 30} L${x - r} ${y - 30}Z" fill="#fff6c8" opacity=".2"/><ellipse cx="${x}" cy="${y + 4}" rx="${r * .8}" ry="22" fill="#fff6c8" opacity=".35"/>`;
-  $('#fxtop').appendChild(sp); setTimeout(() => sp.remove(), 6500);
+  $('#fxtop').appendChild(sp); later(() => sp.remove(), 6500);
   const cardH = 150, y0 = -cardH - 20;
   const back = `<g class="cback"><rect x="${-cw / 2}" y="${y0}" width="${cw}" height="${cardH}" rx="14" fill="#9c6b3f" stroke="${OL}" stroke-width="5"/>${[1, 2, 3, 4].map(k => `<path d="M${-cw / 2 + 4} ${y0 + k * 30} H${cw / 2 - 4}" stroke="#7a4a2a" stroke-width="4"/>`).join('')}<text class="bu" y="${y0 + 100}" style="fill:#ffc93c;font-size:72px">?</text></g>`;
   const front = `<g class="cfront"><rect x="${-cw / 2}" y="${y0}" width="${cw}" height="${cardH}" rx="14" fill="#fff" stroke="${OL}" stroke-width="5"/><rect x="${-cw / 2 + 6}" y="${y0 + 6}" width="${cw - 12}" height="${cardH - 12}" rx="10" fill="none" stroke="${c}" stroke-width="4"/><circle cy="${y0 + 56}" r="34" fill="${c}" stroke="${OL}" stroke-width="4"/><text y="${y0 + 68}" text-anchor="middle" style="font:800 30px 'Baloo 2',sans-serif" fill="#fff" stroke="${OL}" stroke-width="5" paint-order="stroke">${esc(R.ab)}</text><text y="${y0 + 120}" text-anchor="middle" style="font:800 22px 'Baloo 2',sans-serif" fill="${OL}">${esc(R.n)}</text><text y="${y0 + 140}" text-anchor="middle" style="font:700 15px 'Baloo 2',sans-serif" fill="${c}">${esc(TEAM[R.t].n)}</text></g>`;
   fxAdd(x, top - 6, back + front, 6400, 'cflip');
   fxAdd(x, y + 58, `<g class="thump" style="animation-delay:2.3s"><rect x="-96" y="-24" width="192" height="40" rx="10" fill="#ffc93c" stroke="${OL}" stroke-width="4" transform="rotate(-4)"/><text y="5" text-anchor="middle" transform="rotate(-4)" style="font:800 22px 'Baloo 2',sans-serif" fill="${OL}">O X9 revelou!</text></g>`, 6300, '');
-  SFX.drum(); setTimeout(() => SFX.reveal(), 2250);
+  SFX.drum(); later(() => SFX.reveal(), 2250);
 }
 const setNight = on => document.body.classList.toggle('isnight', !!on);
 
@@ -967,7 +991,7 @@ function startHost(saved) {
   if (saved) {
     S = saved.S; S.deadline = saved.left ? Date.now() + saved.left + 15000 : 0;
     Object.values(S.players).forEach(p => { p.online = false; p.conn = null; p.seen = 0; });
-  } else S = { code: '', phase: 'lobby', round: 0, players: {}, order: [], set: { imp: 0, neu: -1, talk: 90, roles: {} }, night: {}, votes: {}, ready: {}, det: [], deadline: 0, ann: null, result: null, winner: null, pending: null };
+  } else S = { code: '', phase: 'lobby', round: 0, players: {}, order: [], set: { imp: 0, neu: -1, talk: 90, an: 1.5, roles: {} }, night: {}, votes: {}, ready: {}, det: [], deadline: 0, ann: null, result: null, winner: null, pending: null };
   document.body.className = 'hostmode'; mapSync([], { phase: 'lobby' });
   $('#ui').innerHTML = `<div class="hud"><div class="board pcard"><h2>${saved ? 'Recuperando a sala ' + esc(S.code) + '...' : 'Criando a sala...'}</h2><p>${saved ? 'Os alunos voltam sozinhos assim que a sala abrir.' : ''}</p></div></div>`;
   const code = saved ? S.code : genCode(); S.code = '';
@@ -978,7 +1002,7 @@ function startHost(saved) {
 }
 function openHostPeer(code, keep, tries) {
   try { hostPeer && hostPeer.destroy(); } catch (e) {}
-  hostPeer = new Peer(PFX + code, { debug: 0 });
+  hostPeer = new Peer(PFX + code, PEER_OPT);
   hostPeer.on('open', () => { S.code = code; lastPhase = ''; hostRender(); saveHost(); if (keep) toast('Sala recuperada! Os alunos estão voltando.'); });
   hostPeer.on('error', e => {
     if (e.type === 'unavailable-id') {
@@ -997,6 +1021,10 @@ function openHostPeer(code, keep, tries) {
 const hostOffline = () => !navigator.onLine || !hostPeer || hostPeer.disconnected || hostPeer.destroyed;
 function hostBeat() {
   if (!S || !S.code) return;
+  if (hostPeer && navigator.onLine) {
+    if (hostPeer.destroyed) { if (!hostBeat.re || Date.now() - hostBeat.re > 8000) { hostBeat.re = Date.now(); openHostPeer(S.code, true, 0); } }
+    else if (hostPeer.disconnected) { try { hostPeer.reconnect(); } catch (e) {} }
+  }
   const now = Date.now(); let ch = false;
   P().forEach(p => {
     if (p.conn && p.conn.open) { try { p.conn.send({ t: 'ping' }); } catch (e) {} }
@@ -1226,7 +1254,7 @@ function viewFor(p) {
     me: { pid: p.pid, name: p.name, av: p.av, alive: p.alive, role: p.role ? shown(p) : null },
     players: pubPlayers(), myAct: S.night[p.pid] || null, myVote: S.votes[p.pid] || null, ready: !!S.ready[p.pid],
     ann: S.ann, result: S.result, winner: S.winner, info: S.info?.[p.pid] || [], reveals: S.reveals || [], pool: S.pool || [],
-    nfx: S.nfx?.[p.pid] || null, provoke: S.phase === 'vote' ? S.provoke : null
+    nfx: S.nfx?.[p.pid] || null, provoke: S.phase === 'vote' ? S.provoke : null, an: S.set?.an || 1.5
   };
   if (p.role && teamOf(p.role) === 'imp') { v.mates = team.filter(x => x.pid !== p.pid).map(x => ({ pid: x.pid, role: x.role })); v.impPicks = {}; team.filter(x => x.role === 'imp').forEach(x => { if (S.night[x.pid]?.t) v.impPicks[x.pid] = S.night[x.pid].t; }); }
   if (shown(p) === 'bomb' && p.role === 'bomb') v.bombs = (S.bombs?.[p.pid] || []).filter(t => S.players[t]?.alive).map(nm);
@@ -1259,6 +1287,7 @@ function hostMarks() {
 }
 function hostRender() {
   if (!S || !S.code) return;
+  setAN(S.set?.an || 1.5);
   setNight(S.phase === 'night');
   mapSync(pubPlayers(true), { phase: S.phase, round: S.round, ann: S.ann, result: S.result, marks: hostMarks(), reveals: S.reveals, host: true });
   if (S.phase !== lastPhase) { lastPhase = S.phase; buildHud(); }
@@ -1289,6 +1318,7 @@ function buildHud() {
         <label>Impostores <select id="sImp"><option value="0">Auto</option>${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}"${S.set.imp === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Neutros <select id="sNeu"><option value="-1">Auto</option>${[0, 1, 2, 3, 4].map(n => `<option value="${n}"${S.set.neu === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Conversa <select id="sTalk">${[60, 90, 120, 180, 240].map(n => `<option value="${n}"${S.set.talk === n ? ' selected' : ''}>${n >= 120 ? n / 60 + ' min' : n + ' s'}</option>`).join('')}</select></label>
+        <label>Animações <select id="sAn">${[[1, 'Normal'], [1.5, 'Lentas'], [2, 'Bem lentas']].map(([n, t]) => `<option value="${n}"${(S.set.an || 1.5) === n ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <button class="chip" id="bRoles" type="button">Funções</button>
       </div><p class="small muted" id="hint" style="margin:4px 0 0"></p></div>`;
       acts = `<span class="board cnt" id="cnt"></span>${btn('Começar o jogo')}`; break;
@@ -1329,6 +1359,7 @@ function buildHud() {
     $('#sImp').onchange = e => { S.set.imp = +e.target.value; hostDyn(); saveHost(); };
     $('#sNeu').onchange = e => { S.set.neu = +e.target.value; hostDyn(); saveHost(); };
     $('#sTalk').onchange = e => { S.set.talk = +e.target.value; saveHost(); };
+    $('#sAn').onchange = e => { S.set.an = +e.target.value; setAN(S.set.an); saveHost(); update(); };
     $('#bRoles').onclick = () => { SFX.click(); openRoles(); };
   }
 }
@@ -1348,33 +1379,47 @@ function hostDyn() {
 /* ======================================================
    CELULAR (jogador)
    ====================================================== */
-let V = null, conn = null, pPeer = null, pCode = '', retry = 0, kicked = false, gotState = false, joining = false, localDL = 0, flipped = false, lastPPhase = '', lastAnnRound = -1, lastRecv = 0, connecting = false, everConnected = false;
+let unavail = 0, tryStart = 0, V = null, conn = null, pPeer = null, pCode = '', retry = 0, kicked = false, gotState = false, joining = false, localDL = 0, flipped = false, lastPPhase = '', lastAnnRound = -1, lastRecv = 0, connecting = false, everConnected = false;
 function netBanner(on) { let b = $('#net'); if (!b) { b = document.createElement('div'); b.id = 'net'; b.setAttribute('role', 'status'); document.body.appendChild(b); } b.textContent = 'Sem conexão com o telão. Reconectando... seu progresso está guardado.'; b.classList.toggle('on', !!on); }
 function leaveRoom() { kicked = true; store.set('vdd_active', ''); try { conn && conn.close(); } catch (e) {} try { pPeer && pPeer.destroy(); } catch (e) {} pPeer = null; conn = null; V = null; netBanner(false); }
 function connectRoom(code, resume) {
   if (typeof Peer === 'undefined') { showJoin('Sem internet para carregar o jogo. Recarregue a página.'); return; }
   try { conn && conn.close(); } catch (e) {} try { pPeer && pPeer.destroy(); } catch (e) {} pPeer = null; conn = null; V = null; netBanner(false);
-  kicked = false; pCode = code; gotState = false; joining = false; everConnected = false; retry = 0;
-  $('#ui').innerHTML = `<div class="panel center"><div class="bob" style="width:110px;margin:0 auto">${avatar(ME.av)}</div><h2>${resume ? 'Voltando para' : 'Procurando'} a sala ${esc(code)}...</h2>${resume ? '<button class="link" id="bLeave">Sair desta sala</button>' : ''}</div>`;
+  kicked = false; pCode = code; gotState = false; joining = false; everConnected = false; retry = 0; unavail = 0; tryStart = Date.now(); connRoom.resume = resume;
+  $('#ui').innerHTML = `<div class="panel center"><div class="bob" style="width:110px;margin:0 auto">${avatar(ME.av)}</div><h2>${resume ? 'Voltando para' : 'Procurando'} a sala ${esc(code)}...</h2><p class="small muted" id="cst">Conectando ao telão...</p><button class="link" id="bLeave">${resume ? 'Sair desta sala' : 'Voltar'}</button></div>`;
   const bl = $('#bLeave'); if (bl) bl.onclick = () => { leaveRoom(); showJoin(); };
   ensurePeer(() => connectHost());
-  if (!resume) setTimeout(() => { if (!everConnected && !kicked && pCode === code) { leaveRoom(); showJoin('Sala não encontrada. Confira o código no telão.'); } }, 12000);
 }
+const connRoom = {};
+function connStatus(t) { const e = $('#cst'); if (e) e.textContent = t; }
 function ensurePeer(cb) {
   if (pPeer && !pPeer.destroyed && pPeer.open) { cb(); return; }
   if (pPeer && !pPeer.destroyed && pPeer.disconnected) { try { pPeer.reconnect(); } catch (e) {} pPeer.once ? pPeer.once('open', cb) : setTimeout(cb, 1500); return; }
   try { pPeer && pPeer.destroy(); } catch (e) {}
-  pPeer = new Peer({ debug: 0 });
+  pPeer = new Peer(PEER_OPT);
   pPeer.on('open', cb);
-  pPeer.on('error', e => { if (kicked) return; if (e.type === 'peer-unavailable') retryLater(); else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(e.type)) retryLater(true); });
+  pPeer.on('error', e => {
+    if (kicked) return;
+    if (e.type === 'peer-unavailable') {
+      unavail++;
+      /* só diz que a sala não existe depois de várias respostas seguidas e uns 20 s tentando */
+      if (!everConnected && !connRoom.resume && unavail >= 5 && Date.now() - tryStart > 20000) { leaveRoom(); showJoin('Sala não encontrada. Confira o código no telão (as 4 letras) e se o telão ainda está com a sala aberta.'); return; }
+      connStatus(everConnected ? 'Esperando o telão voltar...' : `O telão ainda não respondeu. Tentando de novo (${unavail})...`);
+      retryLater();
+    } else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(e.type)) retryLater(true); });
   pPeer.on('disconnected', () => { if (!kicked) { try { pPeer.reconnect(); } catch (e) {} } });
 }
 function connectHost() {
   if (kicked || !pPeer || connecting) return;
   connecting = true; setTimeout(() => connecting = false, 4000);
   try { conn && conn.close(); } catch (e) {}
-  const c = pPeer.connect(PFX + pCode, { reliable: true }); conn = c;
-  c.on('open', () => { connecting = false; retry = 0; everConnected = true; lastRecv = Date.now(); c.send({ t: 'hello', pid: PID }); });
+  let c;
+  try { c = pPeer.connect(PFX + pCode, { reliable: true }); } catch (e) { connecting = false; retryLater(true); return; }
+  if (!c) { connecting = false; retryLater(true); return; }
+  conn = c;
+  /* se a conexão ficar presa negociando, fecha e tenta de novo */
+  const stuck = setTimeout(() => { if (c === conn && !c.open && !kicked) { connStatus('A rede está lenta. Tentando outro caminho...'); try { c.close(); } catch (e) {} retryLater(retry >= 2); } }, 9000);
+  c.on('open', () => { clearTimeout(stuck); connecting = false; retry = 0; unavail = 0; everConnected = true; lastRecv = Date.now(); connStatus('Conectado!'); c.send({ t: 'hello', pid: PID }); });
   c.on('data', d => { if (c === conn) { lastRecv = Date.now(); playerMsg(d); } });
   c.on('close', () => { if (c === conn && !kicked) retryLater(); });
   c.on('error', () => { if (c === conn && !kicked) retryLater(); });
@@ -1383,7 +1428,7 @@ function retryLater(newPeer) {
   if (kicked) return;
   if (everConnected) netBanner(true);
   clearTimeout(retryLater.h); retry++;
-  retryLater.h = setTimeout(() => { connecting = false; if (newPeer) { try { pPeer && pPeer.destroy(); } catch (e) {} pPeer = null; } ensurePeer(() => connectHost()); }, Math.min(5000, 800 + retry * 600));
+  retryLater.h = setTimeout(() => { connecting = false; if (newPeer) { try { pPeer && pPeer.destroy(); } catch (e) {} pPeer = null; } ensurePeer(() => connectHost()); }, Math.min(4000, 700 + retry * 500));
 }
 setInterval(() => {
   if (kicked || !pCode || !everConnected) return;
@@ -1397,7 +1442,7 @@ function playerMsg(d) {
   if (d.t === 'err') { const m = d.m; leaveRoom(); showJoin(m); return; }
   if (d.t === 'kick') { leaveRoom(); showJoin('Você foi removido da sala pelo professor.'); return; }
   if (d.t === 'room') { netBanner(false); if (!joining) showProfile(d.started); return; }
-  if (d.t === 'state') { netBanner(false); gotState = true; joining = false; store.set('vdd_active', pCode); V = d.v; localDL = V.left ? Date.now() + V.left : 0; renderPlayer(); }
+  if (d.t === 'state') { netBanner(false); gotState = true; joining = false; store.set('vdd_active', pCode); V = d.v; setAN(V.an || 1.5); localDL = V.left ? Date.now() + V.left : 0; renderPlayer(); }
 }
 function send(o) { if (conn && conn.open) { try { conn.send(o); } catch (e) {} } else { toast('Sem conexão, tentando de novo...'); retryLater(); } }
 
@@ -1405,15 +1450,18 @@ function send(o) { if (conn && conn.open) { try { conn.send(o); } catch (e) {} }
 const SVGNS = 'http://www.w3.org/2000/svg';
 let camVB = [0, 0, 1600, 1000], camAnim = 0;
 function cam(x, y, w, h, ms = 800) {
-  const el = $('#map'), r = el.clientWidth / Math.max(1, el.clientHeight);
-  if (w / h < r) { const nw = h * r; if (nw <= 1600) { x -= (nw - w) / 2; w = nw; } else { const nh = Math.min(1000, 1600 / r); x -= (1600 - w) / 2; w = 1600; y += (h - nh) / 2; h = nh; } }
-  else { const nh = w / r; if (nh <= 1000) { y -= (nh - h) / 2; h = nh; } else { const nw = Math.min(1600, 1000 * r); y -= (1000 - h) / 2; h = 1000; x += (w - nw) / 2; w = nw; } }
+  ms = Math.max(1, (ms || 1) * AN);
+  const el = $('#map'), r = el.clientWidth / Math.max(1, el.clientHeight), fit = !!el.dataset.phone;
+  if (fit) { w = Math.min(1600, w); h = Math.min(1000, h); }
+  if (w / h < r) { const nw = h * r; if (nw <= 1600) { x -= (nw - w) / 2; w = nw; } else if (fit) { x = 0; w = 1600; } else { const nh = Math.min(1000, 1600 / r); x -= (1600 - w) / 2; w = 1600; y += (h - nh) / 2; h = nh; } }
+  else { const nh = w / r; if (nh <= 1000) { y -= (nh - h) / 2; h = nh; } else if (fit) { y = 0; h = 1000; } else { const nw = Math.min(1600, 1000 * r); y -= (1000 - h) / 2; h = 1000; x += (w - nw) / 2; w = nw; } }
   if (w <= 1600) x = Math.max(0, Math.min(1600 - w, x)); if (h <= 1000) y = Math.max(0, Math.min(1000 - h, y));
   const from = camVB.slice(), to = [x, y, w, h], t0 = performance.now(), id = ++camAnim;
   const step = t => { if (id !== camAnim) return; const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; camVB = from.map((v, i) => v + (to[i] - v) * e); el.setAttribute('viewBox', camVB.map(v => v.toFixed(1)).join(' ')); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const camFull = (ms = 800) => cam(0, 0, 1600, 1000, ms);
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = later(() => { const m = $('#map'); if (m && m.dataset.phone && !replaying) camFull(300); }, 200); });
 function resetMap() { const m = $('#map'); if (m.dataset.phone) { delete m.dataset.phone; camAnim++; camVB = [0, 0, 1600, 1000]; m.setAttribute('viewBox', '0 0 1600 1000'); m.setAttribute('preserveAspectRatio', 'xMidYMid slice'); } }
 function walker(av, pos, sc = .6, shadow = 0) {
   const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'ch');
@@ -1426,22 +1474,22 @@ function walkTo(g, pos, ms = 1700) {
   const from = g._pos || pos; face2(g, from, pos);
   if (Math.hypot(pos.x - from.x, pos.y - from.y) > 30) fxDust(from.x, from.y, .7);
   g.style.transitionDuration = `${ms}ms, .6s`; g.classList.add('walk'); g.style.transform = `translate(${pos.x}px,${pos.y}px)`; g._pos = { x: pos.x, y: pos.y };
-  clearTimeout(g._wt); g._wt = setTimeout(() => { g.classList.remove('walk', 'run'); fxDust(pos.x, pos.y, .5); }, ms);
+  clearTimeout(g._wt); g._wt = later(() => { g.classList.remove('walk', 'run'); fxDust(pos.x, pos.y, .5); }, ms);
 }
 function labelPop(pos, color, text, ab, ms = 2600) {
   const w = Math.max(120, text.length * 15 + (ab ? 58 : 30));
   return fxAdd(pos.x, pos.y - 150, `<g><rect x="${-w / 2}" y="-30" width="${w}" height="48" rx="14" fill="#fff4dc" stroke="${OL}" stroke-width="4"/>${ab ? `<circle cx="${-w / 2 + 28}" cy="-6" r="17" fill="${color}" stroke="${OL}" stroke-width="3"/><text x="${-w / 2 + 28}" y="1" text-anchor="middle" style="font:800 15px 'Baloo 2',sans-serif" fill="#fff" stroke="${OL}" stroke-width="3" paint-order="stroke">${esc(ab)}</text>` : ''}<text x="${ab ? 16 : 0}" y="3" text-anchor="middle" style="font:800 22px 'Baloo 2',sans-serif" fill="${OL}">${esc(text)}</text><path d="M-10 18 L0 32 L10 18Z" fill="#fff4dc" stroke="${OL}" stroke-width="4" stroke-linejoin="round"/><path d="M-8 16 H8" stroke="#fff4dc" stroke-width="5"/></g>`, ms);
 }
 const barsSVG = `<g class="bars">${[-48, -24, 0, 24, 48].map(x => `<rect x="${x - 4}" y="-120" width="8" height="118" rx="3" fill="#8b929a" stroke="${OL}" stroke-width="3"/>`).join('')}<rect x="-62" y="-126" width="124" height="12" rx="5" fill="#6b7278" stroke="${OL}" stroke-width="3"/><rect x="-62" y="-60" width="124" height="10" rx="5" fill="#6b7278" stroke="${OL}" stroke-width="3"/></g>`;
-function jailBars(pos, ms = 3200) { fxAdd(pos.x, pos.y, barsSVG, ms, ''); setTimeout(() => { tone(220, .12, 'square', .12, 140); noise(.12, .3, 0, 900); }, 380); }
+function jailBars(pos, ms = 3200) { fxAdd(pos.x, pos.y, barsSVG, ms, ''); later(() => { tone(220, .12, 'square', .12, 140); noise(.12, .3, 0, 900); }, 380); }
 function jailPop(pos) { jailBars(pos); labelPop(pos, '#8b929a', 'Você foi preso!', '', 3200); }
 const trapSVG = `<g><ellipse cx="0" cy="4" rx="44" ry="9" fill="#000" opacity=".2"/><g class="snap1"><path d="M0 0 L-40 0 Q-42 -30 -6 -40 L-10 -32 L-15 -36 L-18 -28 L-24 -32 L-26 -23 L-32 -26 L-32 -14 L-38 -14Z" fill="#9aa3a8" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/></g><g class="snap2"><path d="M0 0 L40 0 Q42 -30 6 -40 L10 -32 L15 -36 L18 -28 L24 -32 L26 -23 L32 -26 L32 -14 L38 -14Z" fill="#9aa3a8" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/></g><rect x="-46" y="-3" width="92" height="9" rx="4" fill="#6b7278" stroke="${OL}" stroke-width="3"/></g>`;
-function trapSnap(pos) { fxAdd(pos.x, pos.y + 6, trapSVG, 2800, ''); setTimeout(() => SFX.snap(), 520); }
+function trapSnap(pos) { fxAdd(pos.x, pos.y + 6, trapSVG, 2800, ''); later(() => SFX.snap(), 520); }
 function boomPop(pos) {
   fxAdd(pos.x, pos.y, `<g><circle cy="-60" r="80" fill="#ffb02e" stroke="${OL}" stroke-width="5"/><circle cy="-60" r="52" fill="#ffe14d"/><circle cy="-60" r="24" fill="#fff"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 -150 L10 -120 L-10 -120Z" fill="#ff7b2e" stroke="${OL}" stroke-width="3" transform="rotate(${a} 0 -60)"/>`).join('')}<text class="bu" y="-44">BUM!</text></g>`);
-  setTimeout(() => fxSmoke(pos.x, pos.y), 250);
+  later(() => fxSmoke(pos.x, pos.y), 250);
   SFX.boom(); fxRedFlash(); shakeMap(10, 3);
-  const H = houseEl(hIdx(pos.x, pos.y)); if (H) { H.classList.add('shake'); setTimeout(() => H.classList.remove('shake'), 950); }
+  const H = houseEl(hIdx(pos.x, pos.y)); if (H) { H.classList.add('shake'); later(() => H.classList.remove('shake'), 950); }
 }
 /* objeto animado que aparece em cima da casa, um para cada função */
 function propSVG(k) {
@@ -1464,10 +1512,10 @@ function propSVG(k) {
     default: return `<g class="bounceup"><circle cy="-30" r="26" fill="#fff4dc" ${o}/><text y="-18" text-anchor="middle" style="font:800 34px 'Baloo 2',sans-serif" fill="${OL}">?</text></g>`;
   }
 }
-function propFx(k, x, y, ms = 3000) { fxAdd(x, y - 132, propSVG(k), ms, 'prop'); if (k === 'arm') setTimeout(() => SFX.snap(), 520); if (k === 'pol') jailBars({ x, y }, ms); }
+function propFx(k, x, y, ms = 3000) { fxAdd(x, y - 132, propSVG(k), ms, 'prop'); if (k === 'arm') later(() => SFX.snap(), 520); if (k === 'pol') jailBars({ x, y }, ms); }
 function footsteps(a, b) {
   const n = Math.max(3, Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 46)), ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90;
-  for (let i = 1; i < n; i++) { const t = i / n, x = a.x + (b.x - a.x) * t + (i % 2 ? 7 : -7), y = a.y + (b.y - a.y) * t; setTimeout(() => fxAdd(x, y, `<ellipse rx="6" ry="9" fill="${OL}" opacity=".55" transform="rotate(${ang.toFixed(0)})"/>`, 3200, 'mk'), t * 1600); }
+  for (let i = 1; i < n; i++) { const t = i / n, x = a.x + (b.x - a.x) * t + (i % 2 ? 7 : -7), y = a.y + (b.y - a.y) * t; later(() => fxAdd(x, y, `<ellipse rx="6" ry="9" fill="${OL}" opacity=".55" transform="rotate(${ang.toFixed(0)})"/>`, 3200, 'mk'), t * 1600); }
 }
 /* um personagem sai de casa, vai até outra casa, usa o poder e volta */
 function visitAnim(av, home, th, role, o = {}) {
@@ -1475,20 +1523,20 @@ function visitAnim(av, home, th, role, o = {}) {
   const side = th.x > home.x ? -1 : 1;
   const tgt = far ? { x: th.x + side * 150, y: th.y + 44 } : { x: th.x + side * 34, y: th.y + 16 };
   const w = walker(av, home, .6);
-  setTimeout(() => { SFX.door(); doorOpen(hIdx(home.x, home.y - 12), 700); walkTo(w, tgt, 1700); if (role === 'ras') footsteps(home, tgt); }, 600);
+  later(() => { SFX.door(); doorOpen(hIdx(home.x, home.y - 12), 700); walkTo(w, tgt, 1700); if (role === 'ras') footsteps(home, tgt); }, 600);
   if (o.blocked === 'trap') {
-    setTimeout(() => { trapSnap(tgt); }, 2250);
-    setTimeout(() => { labelPop(tgt, '#8b929a', 'Caiu na armadilha!', ''); SFX.scare(); buzz([100, 60, 100]); w.animate([{ transform: w.style.transform }, { transform: w.style.transform + ' translateY(-14px)' }, { transform: w.style.transform }], { duration: 260, iterations: 3 }); }, 2800);
+    later(() => { trapSnap(tgt); }, 2250);
+    later(() => { labelPop(tgt, '#8b929a', 'Caiu na armadilha!', ''); SFX.scare(); buzz([100, 60, 100]); w.animate([{ transform: w.style.transform }, { transform: w.style.transform + ' translateY(-14px)' }, { transform: w.style.transform }], { duration: 260, iterations: 3 }); }, 2800);
   } else {
-    if (!far && VISITS.has(role)) setTimeout(() => fxKnock(th.x, th.y), 2350);
-    setTimeout(() => {
+    if (!far && VISITS.has(role)) later(() => fxKnock(th.x, th.y), 2350);
+    later(() => {
       propFx(role, th.x, th.y); labelPop({ x: tgt.x, y: tgt.y - 120 }, TEAM[R.t].c, o.word || R.n, R.ab); SFX.pick();
-      if (['imp', 'sk', 'lad'].includes(role)) { fxSlash(th.x, th.y); setTimeout(() => fxScare(th.x, th.y), 250); }
+      if (['imp', 'sk', 'lad'].includes(role)) { fxSlash(th.x, th.y); later(() => fxScare(th.x, th.y), 250); }
     }, 3050);
   }
-  setTimeout(() => walkTo(w, home, 1700), 4700);
-  setTimeout(() => { doorOpen(hIdx(home.x, home.y - 12), 600); w.style.opacity = 0; }, 6400);
-  setTimeout(() => w.remove(), 7000);
+  later(() => walkTo(w, home, 1700), 4700);
+  later(() => { doorOpen(hIdx(home.x, home.y - 12), 600); w.style.opacity = 0; }, 6400);
+  later(() => w.remove(), 7000);
   return 6800;
 }
 function planLine(from, to) {
@@ -1498,7 +1546,7 @@ function planLine(from, to) {
   pl.innerHTML = `<path d="M${from.x} ${from.y} Q${mx} ${my} ${to.x} ${to.y}" fill="none" stroke="#fff4dc" stroke-width="9" stroke-dasharray="4 18" stroke-linecap="round" class="foam"/><ellipse cx="${to.x}" cy="${to.y - 50}" rx="92" ry="84" fill="none" stroke="#ffc93c" stroke-width="7" stroke-dasharray="20 12" class="foam"/>`;
   $('#fxtop').appendChild(pl);
 }
-let replaying = false, playedFx = -1;
+let replaying = false, playedFx = -1, x9pick = null;
 function playReplay(v, done) {
   const fx = v.nfx; replaying = true; setNight(true); planLine();
   const idx = id => v.players.findIndex(p => p.pid === id), H = MP.H, hp = i => MP.houses[i % H];
@@ -1508,16 +1556,16 @@ function playReplay(v, done) {
   if (fx.booms?.length) camFull(700);
   else { const pts = [hm, th].filter(Boolean), x0 = Math.min(...pts.map(p => p.x)) - 300, x1 = Math.max(...pts.map(p => p.x)) + 300, y0 = Math.min(...pts.map(p => p.y)) - 330, y1 = Math.max(...pts.map(p => p.y)) + 170; cam(x0, y0, x1 - x0, y1 - y0, 900); }
   let end = 3200;
-  if (fx.blocked === 'jail') { setTimeout(() => { jailPop(home); SFX.door(); }, 900); end = 4300; }
+  if (fx.blocked === 'jail') { later(() => { jailPop(home); SFX.door(); }, 900); end = 4300; }
   else if (th) end = Math.max(end, visitAnim(v.me.av, home, th, fx.role, { word: fx.word, blocked: fx.blocked }) + 200);
-  (fx.booms || []).forEach((id, i) => { const k = idx(id); if (k >= 0) setTimeout(() => boomPop(hp(k)), 1000 + i * 350); });
+  (fx.booms || []).forEach((id, i) => { const k = idx(id); if (k >= 0) later(() => boomPop(hp(k)), 1000 + i * 350); });
   if (fx.booms?.length) end = Math.max(end, 2000 + fx.booms.length * 350);
   for (let i = 0; i < Math.min(fx.visitors, 4); i++) {
     const from = { x: home.x + (i % 2 ? 1 : -1) * (200 + i * 30), y: home.y + 120 - i * 40 };
-    setTimeout(() => { const s = walker(null, from, .5, 1); setTimeout(() => walkTo(s, { x: home.x + (i % 2 ? 26 : -26), y: home.y + 6 }), 60); setTimeout(() => { s.style.opacity = 0; }, 2100); setTimeout(() => s.remove(), 2800); }, 800 + i * 450);
+    later(() => { const s = walker(null, from, .5, 1); later(() => walkTo(s, { x: home.x + (i % 2 ? 26 : -26), y: home.y + 6 }), 60); later(() => { s.style.opacity = 0; }, 2100); later(() => s.remove(), 2800); }, 800 + i * 450);
   }
-  if (fx.attacked) { setTimeout(() => fxAttack(hm.x, hm.y, { av: v.me.av, saved: fx.saved, fromRight: true }), 1400); end = Math.max(end, 1400 + (fx.saved ? 5600 : 8200)); }
-  setTimeout(() => { replaying = false; camFull(900); done(); }, end);
+  if (fx.attacked) { later(() => fxAttack(hm.x, hm.y, { av: v.me.av, saved: fx.saved, fromRight: true }), 1400); end = Math.max(end, 1400 + (fx.saved ? 5600 : 8200)); }
+  later(() => { replaying = false; camFull(900); done(); }, end);
 }
 
 /* ---- tela do celular ---- */
@@ -1541,13 +1589,14 @@ const NIGHT_UI = {
 function renderPlayer() {
   const v = V, me = v.me;
   document.body.className = 'player ingame';
-  if (!$('#map').dataset.phone) { $('#map').dataset.phone = '1'; $('#map').setAttribute('preserveAspectRatio', 'xMidYMid slice'); }
+  if (!$('#map').dataset.phone) { $('#map').dataset.phone = '1'; $('#map').setAttribute('preserveAspectRatio', 'xMidYMid meet'); setTimeout(() => { if (!replaying) camFull(0); }, 30); }
   const fxNew = v.phase === 'morning' && v.nfx && v.nfx.round !== playedFx;
   if (fxNew) { playedFx = v.nfx.round; playReplay(v, () => renderPlayer()); }
   if (!replaying) { setNight(v.phase === 'night'); mapSync(v.players, { phase: v.phase, round: v.round, ann: v.ann, result: v.result, reveals: v.reveals }); }
   const phaseChanged = v.phase !== lastPPhase; lastPPhase = v.phase;
   if (phaseChanged) {
     if (v.phase !== 'roles') flipped = false;
+    x9pick = null;
     if (v.phase !== 'night') planLine();
     if (v.phase === 'night') SFX.night(); else if (v.phase === 'vote') SFX.drum(); else if (v.phase === 'roles') SFX.flip();
     else if (v.phase === 'end') { SFX[v.won ? 'win' : 'sad'](); if (v.won) confetti(120); }
@@ -1555,13 +1604,14 @@ function renderPlayer() {
   const R = me.role ? ROLES[me.role] : null;
   const others = v.players.filter(p => p.pid !== me.pid), aliveOthers = others.filter(p => p.alive);
   const head = `<div class="me">${avatar(me.av, !me.alive && !replaying)}<span class="nm2">${esc(me.name)}</span>${R ? `<button class="peek" id="peek" style="--peekc:${TEAM[R.t].c}">Segure: minha função</button>` : ''}</div>`;
-  const tmr = v.left ? `<span class="tmr">${CLOCK}<span class="ptm">${Math.max(0, Math.ceil((localDL - Date.now()) / 1000))}</span>s</span>` : '';
+  const tmr = v.left ? `<span class="tmr">${CLOCK}<span class="ptm"></span>s</span>` : '';
   const mates = v.mates || [], mateIds = mates.map(m => m.pid);
   const pickTag = id => { if (!v.impPicks) return ''; const by = Object.entries(v.impPicks).filter(([k, t]) => t === id && k !== me.pid).map(([k]) => v.players.find(x => x.pid === k)?.name).filter(Boolean); return by.length ? `<span class="pk">${esc(by.join(', '))}</span>` : ''; };
   const grid = (list, sel, extra = '') => `<div class="grid">${list.map(p => `<button class="tg${sel === p.pid ? ' sel' : ''}${mateIds.includes(p.pid) ? ' mate' : ''}" data-t="${p.pid}">${pickTag(p.pid)}${avatar(p.av)}${esc(p.name)}</button>`).join('')}${extra}</div>`;
   const infoList = list => list.length ? list.map(i => `<div class="res${i.bad ? ' bad' : ''}">${esc(i.text)}</div>`).join('') : '';
   const ghostNote = `<div class="ann"><h2>Você é um fantasminha</h2><p>Assista em silêncio e não dê dicas.</p></div>`;
-  const x9Box = () => v.x9 && me.alive ? `<div class="res" style="background:#fff7d6;border-color:#b8860b"><b>Seu poder de X9 (1 vez no jogo):</b> escolha alguém para revelar a função para todos.<div class="grid" id="x9g">${aliveOthers.map(p => `<button class="tg" data-x="${p.pid}">${avatar(p.av)}${esc(p.name)}</button>`).join('')}</div><button class="btn big yel" id="bX9" disabled>Revelar para todos</button></div>` : '';
+  if (x9pick && !aliveOthers.some(p => p.pid === x9pick)) x9pick = null;
+  const x9Box = () => v.x9 && me.alive ? `<div class="res" style="background:#fff7d6;border-color:#b8860b"><b>Seu poder de X9 (1 vez no jogo):</b> escolha alguém para revelar a função para todos.<div class="grid" id="x9g">${aliveOthers.map(p => `<button class="tg${x9pick === p.pid ? ' sel' : ''}" data-x="${p.pid}">${avatar(p.av)}${esc(p.name)}</button>`).join('')}</div><button class="btn big yel" id="bX9"${x9pick ? '' : ' disabled'}>Revelar para todos</button></div>` : '';
   let h = '';
   switch (v.phase) {
     case 'lobby':
@@ -1606,7 +1656,19 @@ function renderPlayer() {
       const rg = v.players.map(p => `<div class="rc${p.alive ? '' : ' dead'}${ws.has(p.pid) ? ' won' : ''}">${avatar(p.av, !p.alive)}${badge(v.roles[p.pid] || 'ald', 26)}<span>${esc(p.name)}<br><small>${ROLES[v.roles[p.pid] || 'ald'].n}</small></span></div>`).join('');
       h = `<div class="ann"><h2 class="wint">${esc(winText(v.winner, v.players))}</h2><p style="font-size:22px;font-weight:800">${v.won ? 'Você venceu!' : 'Não foi dessa vez.'}</p>${v.fakes?.[me.pid] ? `<p>Surpresa: você era o <b>Louco</b>! Seu poder de ${ROLES[v.fakes[me.pid]].n} nunca funcionou.</p>` : ''}</div><div class="rolesgrid">${rg}</div><p class="center muted small">Espere o professor começar outra partida.</p>`; break; }
   }
-  $('#ui').innerHTML = `<div class="panel">${head}${h}</div>`;
+  const ui = $('#ui'); let pn = ui.querySelector(':scope > .panel.pp');
+  if (!pn || pn.dataset.ph !== v.phase) {
+    ui.innerHTML = `<div class="panel pp" data-ph="${v.phase}"><div class="ppH"></div><div class="ppB"></div></div>`;
+    pn = ui.firstElementChild;
+  }
+  const hd = pn.firstElementChild, bd = pn.lastElementChild;
+  if (hd._h !== head || bd._h !== h) {
+    const sy = ui.scrollTop, wy = window.scrollY;
+    if (hd._h !== head) { hd.innerHTML = head; hd._h = head; }
+    if (bd._h !== h) { bd.innerHTML = h; bd._h = h; }
+    ui.scrollTop = sy; if (window.scrollY !== wy) window.scrollTo(0, wy);
+  }
+  if (localDL) { const sl = Math.max(0, Math.ceil((localDL - Date.now()) / 1000)); $$('.ptm').forEach(e => e.textContent = sl); }
   const card = $('#card'), reveal = () => { if (card && !card.classList.contains('flip')) { card.classList.add('flip'); flipped = true; SFX.flip(); buzz(60); return true; } return false; };
   if (card) card.onclick = reveal;
   const ok = $('#bOk'); if (ok) ok.onclick = () => { if (reveal()) return; SFX.pop(); send({ t: 'ok' }); };
@@ -1619,23 +1681,24 @@ function renderPlayer() {
   });
   $$('.rg').forEach(b => b.onclick = () => { SFX.pick(); $$('.rg').forEach(x => x.classList.toggle('sel', x === b)); send({ t: 'act', target: v.myAct?.t, x: b.dataset.g }); });
   const bb = $('#bBoom'); if (bb) bb.onclick = () => { SFX.scare(); send({ t: 'act', x: 'boom' }); planLine(); };
-  let x9t = null; $$('#x9g .tg').forEach(b => b.onclick = () => { SFX.pick(); x9t = b.dataset.x; $$('#x9g .tg').forEach(x => x.classList.toggle('sel', x === b)); $('#bX9').disabled = false; });
-  const bx = $('#bX9'); if (bx) bx.onclick = () => { if (!x9t) return; SFX.saved(); send({ t: 'x9', target: x9t }); bx.disabled = true; bx.textContent = 'Revelado!'; };
+  $$('#x9g .tg').forEach(b => b.onclick = () => { SFX.pick(); x9pick = b.dataset.x; $$('#x9g .tg').forEach(x => x.classList.toggle('sel', x === b)); $('#bX9').disabled = false; });
+  const bx = $('#bX9'); if (bx) bx.onclick = () => { if (!x9pick) return; SFX.saved(); send({ t: 'x9', target: x9pick }); x9pick = null; bx.disabled = true; bx.textContent = 'Revelado!'; };
   if (v.phase === 'night' && v.myAct?.t && me.alive) setTimeout(() => planLine(hpos(me.pid), hpos(v.myAct.t)), 50);
   const pk = $('#peek');
-  if (pk) { const show = e => { e.preventDefault(); pk.classList.add('show'); pk.textContent = R.n; }, hide = () => { pk.classList.remove('show'); pk.textContent = 'Segure: minha função'; }; pk.addEventListener('pointerdown', show); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pk.addEventListener(ev, hide)); }
+  if (pk) { const show = e => { e.preventDefault(); pk.classList.add('show'); pk.textContent = R.n; }, hide = () => { pk.classList.remove('show'); pk.textContent = 'Segure: minha função'; }; pk.onpointerdown = show; pk.onpointerup = pk.onpointerleave = pk.onpointercancel = hide; pk.oncontextmenu = e => e.preventDefault(); }
 }
 
 setInterval(() => { if (!V || !localDL) return; const s = Math.max(0, Math.ceil((localDL - Date.now()) / 1000)); $$('.ptm').forEach(e => e.textContent = s); }, 300);
 
 /* ================= vitrine das animações (?vitrine) ================= */
 function showShowcase() {
+  const vq = new URLSearchParams(location.search).get('vel'); setAN(vq ? +vq : 1.5);
   document.body.className = 'hostmode'; setNight(false);
   const ppl = DEMO.map(p => ({ ...p, av: { ...p.av } }));
   setHouses(ppl.length);
   const H = i => MP.houses[i % MP.H], D = i => ({ x: H(i).x, y: H(i).y + 12 });
   const zoomOn = (...ix) => { const pts = ix.map(H), x0 = Math.min(...pts.map(p => p.x)) - 300, x1 = Math.max(...pts.map(p => p.x)) + 300, y0 = Math.min(...pts.map(p => p.y)) - 340, y1 = Math.max(...pts.map(p => p.y)) + 200; cam(x0, y0, x1 - x0, y1 - y0, 900); };
-  const roleAt = (keys, step = 1) => keys.forEach((k, j) => { const h = H(j * step); setTimeout(() => { propFx(k, h.x, h.y, 3800); labelPop({ x: h.x, y: h.y - 112 }, TEAM[ROLES[k].t].c, ROLES[k].n, ROLES[k].ab, 3800); }, j * 160); });
+  const roleAt = (keys, step = 1) => keys.forEach((k, j) => { const h = H(j * step); later(() => { propFx(k, h.x, h.y, 3800); labelPop({ x: h.x, y: h.y - 112 }, TEAM[ROLES[k].t].c, ROLES[k].n, ROLES[k].ab, 3800); }, j * 160); });
   $('#ui').innerHTML = `<div class="showtop">${fsBtn()}<button class="chip" id="bAgain">Repetir</button><button class="chip" id="bExit">Sair</button></div><div class="board cap" id="cap"><div class="num" id="cNum">1</div><div><h2 id="cT"></h2><p id="cP"></p></div><span class="small muted" id="cOf"></span><div class="pb"><i id="cBar"></i></div></div>`;
   $('#bAgain').onclick = () => location.reload();
   $('#bExit').onclick = () => { location.href = location.pathname; };
@@ -1643,34 +1706,35 @@ function showShowcase() {
     ['Personalização', 'Cada aluno monta o seu personagem: 15 chapéus, 7 rostos e 16 cores, ou toca em Sortear.', 5200, () => {
       const g = document.createElement('div'); g.className = 'board gal';
       g.innerHTML = `<h2 class="center">Monte seu personagem</h2><div class="row" style="margin-top:8px">${HATS.map((_, i) => avatar({ s: i, c: (i * 5) % COLORS.length, f: i % FACES.length }, false, 'bob')).join('')}</div><div class="row" style="margin-top:6px">${FACES.map((_, i) => avatar({ s: 0, c: (i * 3 + 2) % COLORS.length, f: i }, false, 'bob')).join('')}</div>`;
-      document.body.appendChild(g); setTimeout(() => g.remove(), 5000);
+      document.body.appendChild(g); later(() => g.remove(), 5000);
     }],
     ['Chegando na vila', 'Cada um sai da sua casinha e anda até a praça, virando para o lado certo e levantando poeira.', 4400, () => mapSync(ppl, { phase: 'lobby' })],
     ['A noite cai', 'As janelas acendem uma a uma e todo mundo volta para casa. As portas abrem e fecham.', 4600, () => { setNight(true); SFX.night(); mapSync(ppl, { phase: 'night' }); }],
-    ['Indo até a casa', 'No celular, o seu personagem sai de casa, bate na porta do alvo ("toc toc") e usa o poder.', 7600, () => { zoomOn(0, 1); planLine(D(0), D(1)); setTimeout(() => planLine(), 2300); visitAnim(ppl[0].av, D(0), H(1), 'inv', { word: 'Investigou' }); }],
+    ['Indo até a casa', 'No celular, o seu personagem sai de casa, bate na porta do alvo ("toc toc") e usa o poder.', 7600, () => { zoomOn(0, 1); planLine(D(0), D(1)); later(() => planLine(), 2300); visitAnim(ppl[0].av, D(0), H(1), 'inv', { word: 'Investigou' }); }],
     ['Poderes da noite', 'Cada função tem a sua animação em cima da casa visitada.', 4600, () => roleAt(['med', 'pol', 'vig', 'inv', 'arm', 'ras', 'fax', 'acu', 'bomb', 'fei'])],
     ['Mais poderes', 'Assombração, Provocador, Ladrão, Impostor e Assassino em Série.', 4400, () => roleAt(['ass', 'prov', 'lad', 'imp', 'sk'], 2)],
-    ['O assassino ataca', 'Uma sombra de olhos vermelhos se esgueira, bate na porta, as luzes apagam... BU! Um fantasminha sobe e fica um túmulo.', 9200, () => { zoomOn(8); fxAttack(H(8).x, H(8).y, { av: ppl[8].av }); setTimeout(() => { ppl[8].alive = false; syncGraves(ppl); }, 6400); }],
+    ['O assassino ataca', 'Uma sombra de olhos vermelhos se esgueira, bate na porta, as luzes apagam... BU! Um fantasminha sobe e fica um túmulo.', 9200, () => { zoomOn(8); fxAttack(H(8).x, H(8).y, { av: ppl[8].av }); later(() => { ppl[8].alive = false; syncGraves(ppl); }, 6400); }],
     ['O Médico salva', 'Se o alvo estiver protegido, aparece o escudo e a sombra é jogada para longe.', 6400, () => { zoomOn(7); fxAttack(H(7).x, H(7).y, { saved: true, fromRight: true }); }],
-    ['Preso e armadilha', 'O Policial tranca a casa com grades. Quem visita uma casa armada cai na armadilha.', 7400, () => { zoomOn(1, 3); setTimeout(() => { jailBars(D(3), 3600); labelPop(D(3), '#8b929a', 'Preso!', 'PO', 3600); SFX.door(); }, 700); visitAnim(ppl[1].av, D(1), H(2), 'imp', { blocked: 'trap' }); }],
-    ['Homem-Bomba', 'Bombas plantadas em várias casas explodem todas de uma vez.', 5200, () => { [6, 9, 2].forEach(i => propFx('bomb', H(i).x, H(i).y, 1800)); [6, 9, 2].forEach((i, k) => setTimeout(() => boomPop(H(i)), 1800 + k * 350)); }],
-    ['Amanhecer', 'O sol volta, todos saem para a praça e o telão mostra quem caiu. O túmulo fica na frente da casa.', 5600, () => { setNight(false); SFX.day(); mapSync(ppl, { phase: 'morning' }); setTimeout(() => { SFX.scare(); sign(`${ppl[8].name} foi eliminado`, 'Era Médico (Inocentes)', 3600); }, 1400); }],
-    ['Conversa e X9', 'Na conversa aparecem balões. Quando o X9 usa o poder, um holofote ilumina a pessoa e a carta dela vira para todos.', 7800, () => { mapSync(ppl, { phase: 'talk' }); setTimeout(() => fxReveal(ppl[1].pid, 'imp'), 900); }],
-    ['Votação', 'Os votos aparecem em cima de cada um. Quem sai enche os balões e vai embora voando.', 8800, () => { SFX.drum(); mapSync(ppl, { phase: 'vote', marks: Object.fromEntries(ppl.filter(p => p.alive).map(p => [p.pid, 'ok'])) }); setTimeout(() => { ppl[1].alive = false; mapSync(ppl, { phase: 'result', result: { round: 1, elim: ppl[1].pid }, marks: { [ppl[1].pid]: 5, [ppl[6].pid]: 2, [ppl[2].pid]: 1 } }); sign(`${ppl[1].name} saiu da vila`, 'Era Impostor (Impostores)', 4200); }, 1400); }],
-    ['Assombração', 'Se a Assombração for votada, quem estava com a vela cai junto.', 4600, () => { const h = H(6); propFx('ass', h.x, h.y, 1500); setTimeout(() => { fxScare(h.x, h.y); SFX.scare(); fxGhostRise(h.x, h.y - 40, ppl[6].av); }, 1300); }],
+    ['Preso e armadilha', 'O Policial tranca a casa com grades. Quem visita uma casa armada cai na armadilha.', 7400, () => { zoomOn(1, 3); later(() => { jailBars(D(3), 3600); labelPop(D(3), '#8b929a', 'Preso!', 'PO', 3600); SFX.door(); }, 700); visitAnim(ppl[1].av, D(1), H(2), 'imp', { blocked: 'trap' }); }],
+    ['Homem-Bomba', 'Bombas plantadas em várias casas explodem todas de uma vez.', 5200, () => { [6, 9, 2].forEach(i => propFx('bomb', H(i).x, H(i).y, 1800)); [6, 9, 2].forEach((i, k) => later(() => boomPop(H(i)), 1800 + k * 350)); }],
+    ['Amanhecer', 'O sol volta, todos saem para a praça e o telão mostra quem caiu. O túmulo fica na frente da casa.', 5600, () => { setNight(false); SFX.day(); mapSync(ppl, { phase: 'morning' }); later(() => { SFX.scare(); sign(`${ppl[8].name} foi eliminado`, 'Era Médico (Inocentes)', 3600); }, 1400); }],
+    ['Conversa e X9', 'Na conversa aparecem balões. Quando o X9 usa o poder, um holofote ilumina a pessoa e a carta dela vira para todos.', 7800, () => { mapSync(ppl, { phase: 'talk' }); later(() => fxReveal(ppl[1].pid, 'imp'), 900); }],
+    ['Votação', 'Os votos aparecem em cima de cada um. Quem sai enche os balões e vai embora voando.', 8800, () => { SFX.drum(); mapSync(ppl, { phase: 'vote', marks: Object.fromEntries(ppl.filter(p => p.alive).map(p => [p.pid, 'ok'])) }); later(() => { ppl[1].alive = false; mapSync(ppl, { phase: 'result', result: { round: 1, elim: ppl[1].pid }, marks: { [ppl[1].pid]: 5, [ppl[6].pid]: 2, [ppl[2].pid]: 1 } }); sign(`${ppl[1].name} saiu da vila`, 'Era Impostor (Impostores)', 4200); }, 1400); }],
+    ['Assombração', 'Se a Assombração for votada, quem estava com a vela cai junto.', 4600, () => { const h = H(6); propFx('ass', h.x, h.y, 1500); later(() => { fxScare(h.x, h.y); SFX.scare(); fxGhostRise(h.x, h.y - 40, ppl[6].av); }, 1300); }],
     ['Fim de jogo', 'Confete, música e a lista de quem era quem.', 5200, () => { mapSync(ppl, { phase: 'end' }); SFX.win(); confetti(); sign('Os Inocentes venceram!', 'Fim da partida', 4400); }]
   ];
   let t = 0;
-  SC.forEach(([title, txt, ms, fn], k) => setTimeout(() => {
+  SC.forEach(([title, txt, ms, fn], k) => later(() => {
     $('#cNum').textContent = k + 1; $('#cT').textContent = title; $('#cP').textContent = txt; $('#cOf').textContent = `${k + 1} de ${SC.length}`;
-    const bar = $('#cBar'); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = `width ${ms}ms linear`; bar.style.width = '100%';
+    const bar = $('#cBar'); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = `width ${ms * AN}ms linear`; bar.style.width = '100%';
     $('#cap').animate([{ transform: 'translateX(-50%) scale(.94)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 300 });
     camFull(700); fn();
   }, (t += ms) - ms));
-  setTimeout(() => { $('#cNum').textContent = ''; $('#cT').textContent = 'Fim da vitrine'; $('#cP').textContent = 'Toque em Repetir para ver de novo.'; $('#cOf').textContent = ''; window.SHOW_DONE = true; }, t);
+  later(() => { $('#cNum').textContent = ''; $('#cT').textContent = 'Fim da vitrine'; $('#cP').textContent = 'Toque em Repetir para ver de novo.'; $('#cOf').textContent = ''; window.SHOW_DONE = true; }, t);
 }
 
 /* ================= início ================= */
+anWatch();
 mapInit();
 document.addEventListener('pointerdown', () => ac(), { once: true });
 if (new URLSearchParams(location.search).has('vitrine')) showShowcase();

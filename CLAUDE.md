@@ -38,6 +38,9 @@ Tudo fica num arquivo só: `index.html` (HTML, CSS e JS, sem build).
 - Efeitos: `fxAttack` (sombra com faca se esgueira, bate na porta, luzes apagam, garras + BU, fantasma sobe; com `saved` aparece o escudo e a sombra é jogada longe), `fxGhostRise`, `fxBoomHouse`, `fxSpellDeath`, `fxReveal` (holofote + carta virando do X9), `fxBalloon`, `fxKnock`, `fxSlash`, `boomPop`, `jailBars`, `trapSnap`, `footsteps`.
 - `propSVG()`/`propFx()`: objeto animado de cada função em cima da casa visitada (lupa, cruz, grades, binóculo, armadilha, pegadas, vassoura, carimbo SUSPEITO, bomba, estrelas, vela, megafone, saco, faca).
 - `visitAnim()`: o personagem sai de casa, bate na porta do alvo, usa o poder e volta. Usado por `playReplay()` (celular) e pela vitrine.
+- Velocidade: `AN` (1 normal, 1.5 lentas, 2 bem lentas; padrão 1.5) é escolhida no telão (`S.set.an`, campo "Animações") e vai para os celulares em `v.an`. Os temporizadores das animações usam `later()` (= `setTimeout` vezes `AN`) e as animações CSS do mapa ficam mais lentas por `playbackRate` (`anScan()`/`anWatch()`). Animação nova deve usar `later()`, não `setTimeout`.
+- Celular sem piscar: `renderPlayer()` só recria o painel quando a fase muda; dentro da fase troca apenas o cabeçalho (`.ppH`) ou o corpo (`.ppB`) se o HTML mudou. Nada aleatório dentro do HTML (o piscar dos olhos usa atraso fixo por avatar).
+- Tablet ou celular deitado (largura ≥ 700 e tela mais larga que 5:4): mapa à esquerda, painel à direita. No celular o mapa usa `meet` e `cam()` nunca corta a área pedida.
 - Tela cheia: `toggleFS()`, botões com a classe `.bFs` (telão, vitrine, tela inicial e sala de espera do celular) e a tecla F fora do celular.
 - `showShowcase()`: vitrine com todas as animações em sequência, aberta com `?vitrine` (link "Ver todas as animações" na tela inicial).
 - As mortes da noite levam `how` (`attack`, `bomb`, `spell`) para o telão escolher a animação.
@@ -49,6 +52,7 @@ Tudo fica num arquivo só: `index.html` (HTML, CSS e JS, sem build).
 ## Resistência a quedas
 - O host salva o estado em `localStorage` (`vdd_host`) a cada mudança. Depois de uma queda, o botão "Continuar a sala" reabre a mesma sala com o mesmo ID; se o servidor ainda segurar o ID, ele tenta de novo a cada 3 segundos.
 - O relógio pausa enquanto o host está offline.
+- Conexão: `PEER_OPT` tem vários STUN e os TURN públicos do PeerJS (para redes que bloqueiam conexão direta). O celular fecha e refaz uma conexão presa por mais de 9 segundos, e só diz "Sala não encontrada" depois de 5 respostas seguidas de sala inexistente e 20 segundos tentando. O host confere o próprio peer a cada batida e reconecta se cair.
 - Heartbeat a cada 3 ou 4 segundos nos dois lados: o host marca um aluno como offline depois de 13 segundos sem sinal, e o celular reconecta depois de 11 segundos sem sinal.
 - O celular guarda `vdd_active` e o seu `pid` em `localStorage`, então volta sozinho para a sala ao reabrir a página.
 - Quem trocou de aparelho pode reentrar com o mesmo nome: o jogo reaproveita o lugar de um jogador que está offline.
